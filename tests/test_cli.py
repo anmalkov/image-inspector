@@ -184,6 +184,38 @@ def test_main_json_non_interactive(monkeypatch, capsys):
     }
 
 
+def test_json_requires_language(monkeypatch):
+    errors = []
+    monkeypatch.setattr(ui, "error", errors.append)
+    assert cli.main(["--json", "--version", "3.13.14"]) == 2
+    assert errors == ["--json requires --language."]
+
+
+def test_json_requires_variant_without_plain_tag(monkeypatch):
+    errors = []
+    fake = FakeProvider()
+    monkeypatch.setattr(ui, "error", errors.append)
+    monkeypatch.setattr(cli, "make_client", _fake_client)
+    monkeypatch.setattr(cli, "get_provider", lambda lang, client: fake)
+    monkeypatch.setattr(fake, "list_tag_names", lambda **kwargs: ["3.13.14-slim", "3.13.14-alpine"])
+    assert cli.main(["--json", "-l", "python", "--version", "3.13.14"]) == 2
+    assert errors == [
+        "Multiple variants available; choose one with --variant. Options: alpine, slim"
+    ]
+    assert fake.resolved_tag is None
+
+
+def test_json_no_matching_tags(monkeypatch):
+    errors = []
+    fake = FakeProvider()
+    monkeypatch.setattr(ui, "error", errors.append)
+    monkeypatch.setattr(cli, "make_client", _fake_client)
+    monkeypatch.setattr(cli, "get_provider", lambda lang, client: fake)
+    assert cli.main(["--json", "-l", "python", "--version", "9.9"]) == 1
+    assert errors == ["No tags found for Python version 9.9."]
+    assert fake.resolved_tag is None
+
+
 def test_main_json_requires_version(monkeypatch):
     rc = cli.main(["--json", "-l", "python"])
     assert rc == 2
