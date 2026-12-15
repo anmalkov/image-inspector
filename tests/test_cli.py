@@ -4,6 +4,8 @@ import json
 from contextlib import contextmanager
 from datetime import UTC, datetime
 
+import pytest
+
 from image_inspector import cli, ui
 from image_inspector.models import LANGUAGES_BY_KEY, ImageTag
 from image_inspector.report import ImageVulnerabilities, VulnerabilityReport
@@ -158,7 +160,8 @@ def test_main_new_selection_loops(monkeypatch):
     assert cli.main([]) == 0
 
 
-def test_main_json_non_interactive(monkeypatch, capsys):
+@pytest.mark.parametrize("variant", ["slim", "Slim", "  slim  ", " SLIM "])
+def test_main_json_non_interactive(monkeypatch, capsys, variant):
     fake = FakeProvider()
     report = VulnerabilityReport(
         trivy_version="0.71.1",
@@ -170,7 +173,7 @@ def test_main_json_non_interactive(monkeypatch, capsys):
     monkeypatch.setattr(cli, "get_provider", lambda lang, client: fake)
     monkeypatch.setattr(cli, "load_report", lambda: report)
 
-    rc = cli.main(["--json", "-l", "python", "--version", "3.13.14", "--variant", "slim"])
+    rc = cli.main(["--json", "-l", "python", "--version", "3.13.14", "--variant", variant])
     assert rc == 0
     assert fake.resolved_tag == "3.13.14-slim"
 
@@ -182,6 +185,17 @@ def test_main_json_non_interactive(monkeypatch, capsys):
         "version": "0.71.1",
         "db_updated_at": "2026-06-14T12:00:00+00:00",
     }
+
+
+def test_variant_prefers_exact_registry_spelling():
+    assert cli._choose_variant_for_json(" Slim ", ["slim", "Slim"]) == "Slim"
+
+
+def test_unknown_variant_reports_options(monkeypatch):
+    errors = []
+    monkeypatch.setattr(ui, "error", errors.append)
+    assert cli._choose_variant_for_json("Tiny", ["slim", "alpine"]) is None
+    assert errors == ["Unknown variant 'Tiny'. Options: slim, alpine"]
 
 
 def test_main_json_requires_version(monkeypatch):

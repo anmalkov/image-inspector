@@ -171,8 +171,13 @@ def _build_parser() -> argparse.ArgumentParser:
 def _choose_variant_for_json(requested: str | None, variants: list[str]) -> str | None:
     """Pick a variant for non-interactive use. ``None`` means the error was reported."""
     if requested is not None:
-        if requested in variants:
-            return requested
+        trimmed = requested.strip()
+        if trimmed in variants:
+            return trimmed
+        key = trimmed.casefold()
+        for variant in variants:
+            if variant.casefold() == key:
+                return variant
         ui.error(f"Unknown variant '{requested}'. Options: {', '.join(variants)}")
         return None
     if len(variants) == 1:
