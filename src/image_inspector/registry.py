@@ -25,6 +25,14 @@ class RegistryError(RuntimeError):
     """Raised when a registry request fails or returns unexpected data."""
 
 
+def _request_error(context: str, exc: httpx.HTTPError) -> RegistryError:
+    if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
+        return RegistryError(
+            "Could not reach the image registry. Check your internet connection and try again."
+        )
+    return RegistryError(f"{context}: {exc}")
+
+
 class RegistryProvider(Protocol):
     """Contract every registry backend implements."""
 
@@ -101,7 +109,7 @@ class DockerHubProvider:
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
-            raise RegistryError(f"Docker Hub request failed: {exc}") from exc
+            raise _request_error("Docker Hub request failed", exc) from exc
 
 
 class McrProvider:
@@ -120,7 +128,7 @@ class McrProvider:
             response.raise_for_status()
             return list(response.json().get("tags", []))
         except httpx.HTTPError as exc:
-            raise RegistryError(f"MCR request failed: {exc}") from exc
+            raise _request_error("MCR request failed", exc) from exc
 
     def resolve(self, tag: str) -> ImageTag:
         url = f"{self._BASE}/{self._repository}/manifests/{tag}"
@@ -128,7 +136,7 @@ class McrProvider:
             response = self._client.get(url, headers={"Accept": _MANIFEST_ACCEPT})
             response.raise_for_status()
         except httpx.HTTPError as exc:
-            raise RegistryError(f"MCR manifest request failed: {exc}") from exc
+            raise _request_error("MCR manifest request failed", exc) from exc
 
         digest = response.headers.get("Docker-Content-Digest")
         if not digest:
@@ -167,7 +175,7 @@ class McrProvider:
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
-            raise RegistryError(f"MCR manifest request failed: {exc}") from exc
+            raise _request_error("MCR manifest request failed", exc) from exc
 
     def _get_json(self, url: str) -> dict:
         try:
@@ -175,7 +183,7 @@ class McrProvider:
             response.raise_for_status()
             return response.json()
         except httpx.HTTPError as exc:
-            raise RegistryError(f"MCR request failed: {exc}") from exc
+            raise _request_error("MCR request failed", exc) from exc
 
 
 def make_client() -> httpx.Client:
