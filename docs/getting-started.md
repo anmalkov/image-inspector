@@ -136,7 +136,7 @@ image-inspector --help
 | `--json` | Non-interactive: print the resolved image as JSON. Requires `--language` and `--version` — or use it with `--dockerfile` to print the per-stage comparison as JSON. |
 | `-l`, `--language` | Image key to resolve (`python`, `dotnet`, `java`, `go`, `node`, `rust`, `cpp`, `ubuntu`, `debian`, `alpine`). |
 | `--version VERSION` | Image version to resolve, e.g. `3.13.14` or `24.04`. |
-| `--variant VARIANT` | Image variant, e.g. `slim` or `alpine` (`'(none)'` for the plain tag). |
+| `--variant VARIANT` | Image variant, e.g. `slim` or `alpine` (`'(none)'` for the plain tag). Matching ignores case and surrounding whitespace. The resolved tag keeps the registry spelling. |
 | `--dockerfile PATH` | Inspect an existing Dockerfile: compare each `FROM` image's pinned digest against the latest tracked digest (see [Inspecting a Dockerfile](#inspecting-a-dockerfile)). Combine with `--json` for machine-readable output. |
 | `--app-version` | Print the `image-inspector` version and exit. |
 
