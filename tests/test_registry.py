@@ -87,8 +87,29 @@ def test_dockerhub_resolve_without_digest_raises(client):
 def test_dockerhub_http_error_raises(client):
     respx.get(url__startswith=f"{HUB}/tags").mock(return_value=httpx.Response(503))
     provider = DockerHubProvider("library/python", client)
-    with pytest.raises(RegistryError):
+    with pytest.raises(RegistryError, match="503"):
         provider.list_tag_names(want_minors=5)
+
+
+@pytest.mark.parametrize("error", [httpx.ConnectError, httpx.ConnectTimeout])
+@pytest.mark.parametrize("registry", ["hub", "mcr", "manifest"])
+@respx.mock
+def test_registry_connection_errors_are_actionable(client, registry, error):
+    failure = error("getaddrinfo failed")
+    respx.get(url__startswith=HUB if registry == "hub" else MCR).mock(side_effect=failure)
+    provider = (
+        DockerHubProvider("library/python", client)
+        if registry == "hub"
+        else McrProvider("dotnet/sdk", client)
+    )
+    with pytest.raises(RegistryError) as caught:
+        if registry == "manifest":
+            provider.resolve("8.0")
+        else:
+            provider.list_tag_names(want_minors=5)
+    assert "Check your internet connection" in str(caught.value)
+    assert "getaddrinfo" not in str(caught.value)
+    assert isinstance(caught.value.__cause__, error)
 
 
 @respx.mock
