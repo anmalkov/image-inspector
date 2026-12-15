@@ -2,6 +2,9 @@
 
 from datetime import UTC, datetime
 
+import pytest
+
+from image_inspector import ui
 from image_inspector.inspection import inspect_dockerfile
 from image_inspector.models import LANGUAGES_BY_KEY, ResolvedImage, ScanSource
 from image_inspector.report import (
@@ -491,3 +494,30 @@ def test_dockerfile_payload_untracked_stage_flags():
         "pinned_vulnerable": False,
         "latest_is_cleaner": False,
     }
+
+
+@pytest.mark.parametrize("key", ["f", "d", "n", "", "\r", "\n", "\x03", "\x04"])
+def test_result_actions(monkeypatch, key):
+    image = _resolved()
+    copied = []
+    keys = iter([key])
+    monkeypatch.setattr(ui, "_read_key", lambda: next(keys))
+    monkeypatch.setattr(ui, "copy_to_clipboard", copied.append)
+    monkeypatch.setattr(ui.console, "print", lambda *args, **kwargs: None)
+
+    assert ui.result_actions(image) is (key == "n")
+    expected = {"f": [f"FROM {image.pinned_reference}"], "d": [image.digest]}
+    assert copied == expected.get(key, [])
+
+
+def test_result_actions_reprompts_after_unknown_key(monkeypatch):
+    keys = iter(["?", "n"])
+    messages = []
+    copied = []
+    monkeypatch.setattr(ui, "_read_key", lambda: next(keys))
+    monkeypatch.setattr(ui, "copy_to_clipboard", copied.append)
+    monkeypatch.setattr(ui.console, "print", lambda *args, **kwargs: messages.extend(args))
+
+    assert ui.result_actions(_resolved()) is True
+    assert any("Unknown option" in message for message in messages)
+    assert copied == []
